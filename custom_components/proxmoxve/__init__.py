@@ -59,6 +59,8 @@ from .const import (
     DOMAIN,
     INTEGRATION_TITLE,
     LOGGER,
+    POLLING_MAX_CONCURRENT,
+    POLLING_MIN_SPACING,
     PROXMOX_CLIENT,
     VERSION_REMOVE_YAML,
     ProxmoxType,
@@ -73,6 +75,7 @@ from .coordinator import (
     ProxmoxUpdateCoordinator,
     ProxmoxZFSCoordinator,
 )
+from .polling import ProxmoxPollingGate
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -517,6 +520,10 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         raise ConfigEntryNotReady from error
 
     proxmox = await hass.async_add_executor_job(proxmox_client.get_api_client)
+    polling_gate = ProxmoxPollingGate(
+        max_concurrent=POLLING_MAX_CONCURRENT,
+        min_spacing=POLLING_MIN_SPACING,
+    )
 
     coordinators: dict[
         str,
@@ -547,6 +554,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             coordinator_node = ProxmoxNodeCoordinator(
                 hass=hass,
                 proxmox=proxmox,
+                polling_gate=polling_gate,
                 api_category=ProxmoxType.Node,
                 node_name=node,
             )
@@ -558,6 +566,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             coordinator_updates = ProxmoxUpdateCoordinator(
                 hass=hass,
                 proxmox=proxmox,
+                polling_gate=polling_gate,
                 api_category=ProxmoxType.Update,
                 node_name=node,
             )
@@ -568,6 +577,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
                 coordinator_tasks = ProxmoxTaskCoordinator(
                     hass=hass,
                     proxmox=proxmox,
+                    polling_gate=polling_gate,
                     api_category=ProxmoxType.Tasks,
                     node_name=node,
                 )
@@ -587,6 +597,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
                     coordinator_disk = ProxmoxDiskCoordinator(
                         hass=hass,
                         proxmox=proxmox,
+                        polling_gate=polling_gate,
                         api_category=ProxmoxType.Disk,
                         node_name=node,
                         disk_id=(
@@ -618,6 +629,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
                     coordinator_zfs = ProxmoxZFSCoordinator(
                         hass=hass,
                         proxmox=proxmox,
+                        polling_gate=polling_gate,
                         api_category=ProxmoxType.ZFS,
                         node_name=node,
                         zfs_id=pool["name"],
@@ -658,6 +670,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             coordinator_qemu = ProxmoxQEMUCoordinator(
                 hass=hass,
                 proxmox=proxmox,
+                polling_gate=polling_gate,
                 api_category=ProxmoxType.QEMU,
                 qemu_id=vm_id,
             )
@@ -695,6 +708,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             coordinator_lxc = ProxmoxLXCCoordinator(
                 hass=hass,
                 proxmox=proxmox,
+                polling_gate=polling_gate,
                 api_category=ProxmoxType.LXC,
                 container_id=container_id,
             )
@@ -732,6 +746,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             coordinator_storage = ProxmoxStorageCoordinator(
                 hass=hass,
                 proxmox=proxmox,
+                polling_gate=polling_gate,
                 api_category=ProxmoxType.Storage,
                 storage_id=storage_id,
             )
@@ -755,6 +770,8 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
                     "permission": f"['perm','{storage_id}',['Datastore.Audit'],'any',1]",
                 },
             )
+
+    polling_gate.enable()
 
     config_entry.runtime_data = {
         PROXMOX_CLIENT: proxmox_client,

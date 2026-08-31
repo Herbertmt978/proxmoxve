@@ -26,7 +26,16 @@ from requests.exceptions import (
 )
 
 from .api import get_api
-from .const import CONF_NODE, DOMAIN, LOGGER, UPDATE_INTERVAL, ProxmoxType
+from .const import (
+    CONF_NODE,
+    DOMAIN,
+    HARDWARE_UPDATE_INTERVAL,
+    LOGGER,
+    STATUS_UPDATE_INTERVAL,
+    TASK_UPDATE_INTERVAL,
+    UPDATE_CHECK_INTERVAL,
+    ProxmoxType,
+)
 from .models import (
     ProxmoxDiskData,
     ProxmoxLXCData,
@@ -41,6 +50,8 @@ from .models import (
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
+
+    from .polling import ProxmoxPollingGate
 
 
 class ProxmoxCoordinator(
@@ -57,6 +68,46 @@ class ProxmoxCoordinator(
 ):
     """Proxmox VE data update coordinator."""
 
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        proxmox: ProxmoxAPI,
+        polling_gate: ProxmoxPollingGate,
+        *,
+        name: str,
+        update_interval: timedelta,
+    ) -> None:
+        """Initialize a coordinator with shared polling controls."""
+        super().__init__(
+            hass,
+            LOGGER,
+            name=name,
+            update_interval=update_interval,
+        )
+
+        self.hass = hass
+        self.config_entry: ConfigEntry = self.config_entry
+        self.proxmox = proxmox
+        self.polling_gate = polling_gate
+
+    async def _async_poll_api(
+        self,
+        api_path: str,
+        api_category: ProxmoxType,
+        resource_id: str | int | None = None,
+    ) -> Any:
+        """Read the Proxmox API through the shared polling gate."""
+        async with self.polling_gate.slot():
+            return await self.hass.async_add_executor_job(
+                poll_api,
+                self.hass,
+                self.config_entry,
+                self.proxmox,
+                api_path,
+                api_category,
+                resource_id,
+            )
+
 
 class ProxmoxNodeCoordinator(ProxmoxCoordinator):
     """Proxmox VE Node data update coordinator."""
@@ -65,20 +116,19 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
         self,
         hass: HomeAssistant,
         proxmox: ProxmoxAPI,
+        polling_gate: ProxmoxPollingGate,
         api_category: str,
         node_name: str,
     ) -> None:
         """Initialize the Proxmox Node coordinator."""
         super().__init__(
             hass,
-            LOGGER,
+            proxmox,
+            polling_gate,
             name=f"proxmox_coordinator_{api_category}_{node_name}",
-            update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            update_interval=timedelta(seconds=STATUS_UPDATE_INTERVAL),
         )
 
-        self.hass = hass
-        self.config_entry: ConfigEntry = self.config_entry
-        self.proxmox = proxmox
         self.resource_id = node_name
         self.api_category = api_category
 
@@ -88,11 +138,7 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
         node_status = ""
         node_api = {}
         api_status = {}
-        if nodes_api := await self.hass.async_add_executor_job(
-            poll_api,
-            self.hass,
-            self.config_entry,
-            self.proxmox,
+        if nodes_api := await self._async_poll_api(
             api_path,
             ProxmoxType.Node,
             self.resource_id,
@@ -107,11 +153,7 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
 
         if node_status == "online":
             api_path = f"nodes/{self.resource_id}/status"
-            api_status = await self.hass.async_add_executor_job(
-                poll_api,
-                self.hass,
-                self.config_entry,
-                self.proxmox,
+            api_status = await self._async_poll_api(
                 api_path,
                 ProxmoxType.Node,
                 self.resource_id,
@@ -126,22 +168,14 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
             api_status["disk_used"] = node_api["disk"]
 
             api_path = f"nodes/{self.resource_id}/version"
-            api_status["version"] = await self.hass.async_add_executor_job(
-                poll_api,
-                self.hass,
-                self.config_entry,
-                self.proxmox,
+            api_status["version"] = await self._async_poll_api(
                 api_path,
                 ProxmoxType.Node,
                 self.resource_id,
             )
 
             api_path = f"nodes/{self.resource_id}/qemu"
-            qemu_status = await self.hass.async_add_executor_job(
-                poll_api,
-                self.hass,
-                self.config_entry,
-                self.proxmox,
+            qemu_status = await self._async_poll_api(
                 api_path,
                 ProxmoxType.QEMU,
                 self.resource_id,
@@ -158,11 +192,7 @@ class ProxmoxNodeCoordinator(ProxmoxCoordinator):
             api_status["qemu"] = node_qemu
 
             api_path = f"nodes/{self.resource_id}/lxc"
-            lxc_status = await self.hass.async_add_executor_job(
-                poll_api,
-                self.hass,
-                self.config_entry,
-                self.proxmox,
+            lxc_status = await self._async_poll_api(
                 api_path,
                 ProxmoxType.LXC,
                 self.resource_id,
@@ -258,20 +288,19 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
         self,
         hass: HomeAssistant,
         proxmox: ProxmoxAPI,
+        polling_gate: ProxmoxPollingGate,
         api_category: str,
         qemu_id: int,
     ) -> None:
         """Initialize the Proxmox QEMU coordinator."""
         super().__init__(
             hass,
-            LOGGER,
+            proxmox,
+            polling_gate,
             name=f"proxmox_coordinator_{api_category}_{qemu_id}",
-            update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            update_interval=timedelta(seconds=STATUS_UPDATE_INTERVAL),
         )
 
-        self.hass = hass
-        self.config_entry: ConfigEntry = self.config_entry
-        self.proxmox = proxmox
         self.node_name: str
         self.resource_id = qemu_id
 
@@ -281,11 +310,7 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
         api_status = None
 
         api_path = "cluster/resources"
-        resources = await self.hass.async_add_executor_job(
-            poll_api,
-            self.hass,
-            self.config_entry,
-            self.proxmox,
+        resources = await self._async_poll_api(
             api_path,
             ProxmoxType.Resources,
             None,
@@ -298,11 +323,7 @@ class ProxmoxQEMUCoordinator(ProxmoxCoordinator):
 
         if node_name is not None:
             api_path = f"nodes/{node_name!s}/qemu/{self.resource_id}/status/current"
-            api_status = await self.hass.async_add_executor_job(
-                poll_api,
-                self.hass,
-                self.config_entry,
-                self.proxmox,
+            api_status = await self._async_poll_api(
                 api_path,
                 ProxmoxType.QEMU,
                 self.resource_id,
@@ -349,20 +370,19 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
         self,
         hass: HomeAssistant,
         proxmox: ProxmoxAPI,
+        polling_gate: ProxmoxPollingGate,
         api_category: str,
         container_id: int,
     ) -> None:
         """Initialize the Proxmox LXC coordinator."""
         super().__init__(
             hass,
-            LOGGER,
+            proxmox,
+            polling_gate,
             name=f"proxmox_coordinator_{api_category}_{container_id}",
-            update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            update_interval=timedelta(seconds=STATUS_UPDATE_INTERVAL),
         )
 
-        self.hass = hass
-        self.config_entry: ConfigEntry = self.config_entry
-        self.proxmox = proxmox
         self.node_name: str
         self.resource_id = container_id
 
@@ -372,11 +392,7 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
         api_status = None
 
         api_path = "cluster/resources"
-        resources = await self.hass.async_add_executor_job(
-            poll_api,
-            self.hass,
-            self.config_entry,
-            self.proxmox,
+        resources = await self._async_poll_api(
             api_path,
             ProxmoxType.Resources,
             None,
@@ -389,11 +405,7 @@ class ProxmoxLXCCoordinator(ProxmoxCoordinator):
 
         if node_name is not None:
             api_path = f"nodes/{node_name!s}/lxc/{self.resource_id}/status/current"
-            api_status = await self.hass.async_add_executor_job(
-                poll_api,
-                self.hass,
-                self.config_entry,
-                self.proxmox,
+            api_status = await self._async_poll_api(
                 api_path,
                 ProxmoxType.LXC,
                 self.resource_id,
@@ -443,20 +455,19 @@ class ProxmoxStorageCoordinator(ProxmoxCoordinator):
         self,
         hass: HomeAssistant,
         proxmox: ProxmoxAPI,
+        polling_gate: ProxmoxPollingGate,
         api_category: str,
         storage_id: str,
     ) -> None:
         """Initialize the Proxmox Storage coordinator."""
         super().__init__(
             hass,
-            LOGGER,
+            proxmox,
+            polling_gate,
             name=f"proxmox_coordinator_{api_category}_{storage_id}",
-            update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            update_interval=timedelta(seconds=HARDWARE_UPDATE_INTERVAL),
         )
 
-        self.hass = hass
-        self.config_entry: ConfigEntry = self.config_entry
-        self.proxmox = proxmox
         self.node_name: str
         self.resource_id = storage_id
 
@@ -466,11 +477,7 @@ class ProxmoxStorageCoordinator(ProxmoxCoordinator):
         api_status = None
 
         api_path = "cluster/resources"
-        resources = await self.hass.async_add_executor_job(
-            poll_api,
-            self.hass,
-            self.config_entry,
-            self.proxmox,
+        resources = await self._async_poll_api(
             api_path,
             ProxmoxType.Resources,
             None,
@@ -481,11 +488,7 @@ class ProxmoxStorageCoordinator(ProxmoxCoordinator):
                 node_name = resource["node"]
 
         api_path = "cluster/resources?type=storage"
-        api_storages = await self.hass.async_add_executor_job(
-            poll_api,
-            self.hass,
-            self.config_entry,
-            self.proxmox,
+        api_storages = await self._async_poll_api(
             api_path,
             ProxmoxType.Storage,
             self.resource_id,
@@ -519,6 +522,7 @@ class ProxmoxZFSCoordinator(ProxmoxCoordinator):
         self,
         hass: HomeAssistant,
         proxmox: ProxmoxAPI,
+        polling_gate: ProxmoxPollingGate,
         api_category: str,
         node_name: str,
         zfs_id: str,
@@ -526,25 +530,19 @@ class ProxmoxZFSCoordinator(ProxmoxCoordinator):
         """Initialize the Proxmox ZFS coordinator."""
         super().__init__(
             hass,
-            LOGGER,
+            proxmox,
+            polling_gate,
             name=f"proxmox_coordinator_{api_category}_{zfs_id}",
-            update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            update_interval=timedelta(seconds=HARDWARE_UPDATE_INTERVAL),
         )
 
-        self.hass = hass
-        self.config_entry: ConfigEntry = self.config_entry
-        self.proxmox = proxmox
         self.node_name = node_name
         self.resource_id = zfs_id
 
     async def _async_update_data(self) -> ProxmoxStorageData:
         """Update data for Proxmox Update."""
         api_path = f"nodes/{self.node_name}/disks/zfs"
-        pools = await self.hass.async_add_executor_job(
-            poll_api,
-            self.hass,
-            self.config_entry,
-            self.proxmox,
+        pools = await self._async_poll_api(
             api_path,
             ProxmoxType.ZFS,
             self.resource_id,
@@ -577,20 +575,19 @@ class ProxmoxUpdateCoordinator(ProxmoxCoordinator):
         self,
         hass: HomeAssistant,
         proxmox: ProxmoxAPI,
+        polling_gate: ProxmoxPollingGate,
         api_category: str,
         node_name: str,
     ) -> None:
         """Initialize the Proxmox Update coordinator."""
         super().__init__(
             hass,
-            LOGGER,
+            proxmox,
+            polling_gate,
             name=f"proxmox_coordinator_{api_category}_{node_name}",
-            update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            update_interval=timedelta(seconds=UPDATE_CHECK_INTERVAL),
         )
 
-        self.hass = hass
-        self.config_entry: ConfigEntry = self.config_entry
-        self.proxmox = proxmox
         self.node_name = node_name
         self.resource_id = f"{api_category.capitalize()} {node_name}"
 
@@ -600,11 +597,7 @@ class ProxmoxUpdateCoordinator(ProxmoxCoordinator):
         node_status = ""
         node_api = {}
         api_status = None
-        if nodes_api := await self.hass.async_add_executor_job(
-            poll_api,
-            self.hass,
-            self.config_entry,
-            self.proxmox,
+        if nodes_api := await self._async_poll_api(
             api_path,
             ProxmoxType.Node,
             self.node_name,
@@ -620,11 +613,7 @@ class ProxmoxUpdateCoordinator(ProxmoxCoordinator):
         if node_status == "online":
             if self.node_name is not None:
                 api_path = f"nodes/{self.node_name!s}/apt/update"
-                api_status = await self.hass.async_add_executor_job(
-                    poll_api,
-                    self.hass,
-                    self.config_entry,
-                    self.proxmox,
+                api_status = await self._async_poll_api(
                     api_path,
                     ProxmoxType.Update,
                     self.resource_id,
@@ -666,6 +655,7 @@ class ProxmoxDiskCoordinator(ProxmoxCoordinator):
         self,
         hass: HomeAssistant,
         proxmox: ProxmoxAPI,
+        polling_gate: ProxmoxPollingGate,
         api_category: str,
         node_name: str,
         disk_id: str,
@@ -673,14 +663,12 @@ class ProxmoxDiskCoordinator(ProxmoxCoordinator):
         """Initialize the Proxmox Disk coordinator."""
         super().__init__(
             hass,
-            LOGGER,
+            proxmox,
+            polling_gate,
             name=f"proxmox_coordinator_{api_category}_{node_name}_{disk_id}",
-            update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            update_interval=timedelta(seconds=HARDWARE_UPDATE_INTERVAL),
         )
 
-        self.hass = hass
-        self.config_entry: ConfigEntry = self.config_entry
-        self.proxmox = proxmox
         self.node_name = node_name
         self.resource_id = disk_id
 
@@ -701,11 +689,7 @@ class ProxmoxDiskCoordinator(ProxmoxCoordinator):
         """Update data  for Proxmox Disk."""
         if self.node_name is not None:
             api_path = f"nodes/{self.node_name}/disks/list"
-            api_status = await self.hass.async_add_executor_job(
-                poll_api,
-                self.hass,
-                self.config_entry,
-                self.proxmox,
+            api_status = await self._async_poll_api(
                 api_path,
                 ProxmoxType.Disk,
                 self.resource_id,
@@ -745,11 +729,7 @@ class ProxmoxDiskCoordinator(ProxmoxCoordinator):
                 disk_attributes = {}
                 api_path = f"nodes/{self.node_name}/disks/smart?disk={disk['devpath']}"
                 try:
-                    disk_attributes_api = await self.hass.async_add_executor_job(
-                        poll_api,
-                        self.hass,
-                        self.config_entry,
-                        self.proxmox,
+                    disk_attributes_api = await self._async_poll_api(
                         api_path,
                         ProxmoxType.Disk,
                         self.resource_id,
@@ -863,20 +843,19 @@ class ProxmoxTaskCoordinator(ProxmoxCoordinator):
         self,
         hass: HomeAssistant,
         proxmox: ProxmoxAPI,
+        polling_gate: ProxmoxPollingGate,
         api_category: str,
         node_name: str,
     ) -> None:
         """Initialize the Proxmox Task coordinator."""
         super().__init__(
             hass,
-            LOGGER,
+            proxmox,
+            polling_gate,
             name=f"proxmox_coordinator_{api_category}_{node_name}",
-            update_interval=timedelta(seconds=300),  # 5 minutes
+            update_interval=timedelta(seconds=TASK_UPDATE_INTERVAL),
         )
 
-        self.hass = hass
-        self.config_entry: ConfigEntry = self.config_entry
-        self.proxmox = proxmox
         self.node_name = node_name
         self.resource_id = node_name
 
@@ -884,11 +863,7 @@ class ProxmoxTaskCoordinator(ProxmoxCoordinator):
         """Update data for Proxmox Tasks."""
         if self.node_name is not None:
             api_path = f"nodes/{self.node_name}/tasks"
-            api_status = await self.hass.async_add_executor_job(
-                poll_api,
-                self.hass,
-                self.config_entry,
-                self.proxmox,
+            api_status = await self._async_poll_api(
                 api_path,
                 ProxmoxType.Tasks,
                 self.resource_id,
