@@ -6,7 +6,7 @@ import dataclasses
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from homeassistant.helpers.typing import UndefinedType
+    from homeassistant.helpers.typing import Undefined
 
 
 @dataclasses.dataclass
@@ -18,14 +18,14 @@ class ProxmoxNodeData:
     disk_total: float
     disk_used: float
     model: str
-    memory_total: float | UndefinedType
-    memory_used: float | UndefinedType
-    memory_free: float | UndefinedType
-    status: str | UndefinedType
-    swap_total: float | UndefinedType
-    swap_free: float | UndefinedType
-    swap_used: float | UndefinedType
-    uptime: int | UndefinedType
+    memory_total: float | Undefined
+    memory_used: float | Undefined
+    memory_free: float | Undefined
+    status: str | Undefined
+    swap_total: float | Undefined
+    swap_free: float | Undefined
+    swap_used: float | Undefined
+    uptime: int | Undefined
     version: str
     qemu_on: int
     qemu_on_list: list
@@ -40,17 +40,17 @@ class ProxmoxVMData:
     type: str
     name: str
     node: str
-    cpu: float | UndefinedType
-    disk_total: float | UndefinedType
-    disk_used: float | UndefinedType
-    health: str | UndefinedType
-    memory_total: float | UndefinedType
-    memory_used: float | UndefinedType
-    memory_free: float | UndefinedType
-    network_in: float | UndefinedType
-    network_out: float | UndefinedType
-    status: str | UndefinedType
-    uptime: int | UndefinedType
+    cpu: float | Undefined
+    disk_total: float | Undefined
+    disk_used: float | Undefined
+    health: str | Undefined
+    memory_total: float | Undefined
+    memory_used: float | Undefined
+    memory_free: float | Undefined
+    network_in: float | Undefined
+    network_out: float | Undefined
+    status: str | Undefined
+    uptime: int | Undefined
 
 
 @dataclasses.dataclass
@@ -60,19 +60,19 @@ class ProxmoxLXCData:
     type: str
     name: str
     node: str
-    cpu: float | UndefinedType
-    disk_total: float | UndefinedType
-    disk_used: float | UndefinedType
-    memory_total: float | UndefinedType
-    memory_used: float | UndefinedType
-    memory_free: float | UndefinedType
-    network_in: float | UndefinedType
-    network_out: float | UndefinedType
-    status: str | UndefinedType
-    swap_total: float | UndefinedType
-    swap_free: float | UndefinedType
-    swap_used: float | UndefinedType
-    uptime: int | UndefinedType
+    cpu: float | Undefined
+    disk_total: float | Undefined
+    disk_used: float | Undefined
+    memory_total: float | Undefined
+    memory_used: float | Undefined
+    memory_free: float | Undefined
+    network_in: float | Undefined
+    network_out: float | Undefined
+    status: str | Undefined
+    swap_total: float | Undefined
+    swap_free: float | Undefined
+    swap_used: float | Undefined
+    uptime: int | Undefined
 
 
 @dataclasses.dataclass
@@ -82,9 +82,9 @@ class ProxmoxStorageData:
     type: str
     node: str
     name: str
-    content: str | UndefinedType
-    disk_used: float | UndefinedType
-    disk_total: float | UndefinedType
+    content: str | Undefined
+    disk_used: float | Undefined
+    disk_total: float | Undefined
 
 
 @dataclasses.dataclass
@@ -94,10 +94,10 @@ class ProxmoxZFSData:
     type: str
     node: str
     name: str
-    health: str | UndefinedType
-    size: float | UndefinedType
-    alloc: float | UndefinedType
-    free: float | UndefinedType
+    health: str | Undefined
+    size: float | Undefined
+    alloc: float | Undefined
+    free: float | Undefined
 
 
 @dataclasses.dataclass
@@ -106,9 +106,9 @@ class ProxmoxUpdateData:
 
     type: str
     node: str
-    updates_list: list | UndefinedType
-    total: float | UndefinedType
-    update: bool | UndefinedType
+    updates_list: list | Undefined
+    total: float | Undefined
+    update: bool | Undefined
 
 
 @dataclasses.dataclass
@@ -123,16 +123,16 @@ class ProxmoxDiskData:
     model: str | None
     vendor: str | None
     disk_type: str | None
-    size: float | UndefinedType
-    health: str | UndefinedType
-    disk_rpm: float | UndefinedType
-    temperature: float | UndefinedType
-    temperature_air: float | UndefinedType
-    power_cycles: int | UndefinedType
-    power_hours: int | UndefinedType
-    life_left: int | UndefinedType
-    power_loss: int | UndefinedType
-    disk_wearout: float | UndefinedType
+    size: float | Undefined
+    health: str | Undefined
+    disk_rpm: float | Undefined
+    temperature: float | Undefined
+    temperature_air: float | Undefined
+    power_cycles: int | Undefined
+    power_hours: int | Undefined
+    life_left: int | Undefined
+    power_loss: int | Undefined
+    disk_wearout: float | Undefined
 
 
 @dataclasses.dataclass
@@ -142,5 +142,5 @@ class ProxmoxTaskData:
     type: str
     node: str
     failed_count: int
-    recent_failures: list[dict[str, str | int]] | UndefinedType
-    last_failure_time: int | UndefinedType
+    recent_failures: list[dict[str, str | int]] | Undefined
+    last_failure_time: int | Undefined

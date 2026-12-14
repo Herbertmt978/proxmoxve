@@ -14,5 +14,5 @@
   "requirements": [
     "proxmoxer==2.2.0"
   ],
-  "version": "4.0.3-polling.2"
+  "version": "4.0.3-polling.3"
 }

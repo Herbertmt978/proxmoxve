@@ -11,7 +11,6 @@ from homeassistant.const import CONF_HOST, CONF_USERNAME
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from proxmoxer import AuthenticationError, ProxmoxAPI
 from proxmoxer.core import ResourceException
@@ -33,6 +32,7 @@ from .const import (
     LOGGER,
     STATUS_UPDATE_INTERVAL,
     TASK_UPDATE_INTERVAL,
+    UNDEFINED,
     UPDATE_CHECK_INTERVAL,
     ProxmoxType,
 )
@@ -50,6 +50,7 @@ from .models import (
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.typing import Undefined
 
     from .polling import ProxmoxPollingGate
 
@@ -960,7 +961,7 @@ def update_device_via(
             )
         }
     )
-    via_device_id: str | UndefinedType = via_device.id if via_device else UNDEFINED
+    via_device_id: str | Undefined = via_device.id if via_device else UNDEFINED
     if device.via_device_id != via_device_id:
         LOGGER.debug(
             "Update device %s - connected via device: old=%s, new=%s",

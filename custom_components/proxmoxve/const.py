@@ -3,6 +3,16 @@
 import logging
 from enum import StrEnum
 
+from homeassistant.helpers import typing as ha_typing
+
+# Core 2026.12 replaced the UNDEFINED and UndefinedType aliases with the
+# Undefined sentinel, and removes the aliases in 2027.12. Older Core has
+# only UNDEFINED.
+try:
+    UNDEFINED = ha_typing.Undefined
+except AttributeError:
+    UNDEFINED = ha_typing.UNDEFINED
+
 DOMAIN = "proxmoxve"
 PROXMOX_CLIENTS = "proxmox_clients"
 CONF_TOKEN_NAME = "token_name"

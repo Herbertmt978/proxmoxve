@@ -11,13 +11,13 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntityDescription,
 )
 from homeassistant.const import Platform
-from homeassistant.helpers.typing import UNDEFINED
 
 from . import COORDINATORS, async_migrate_old_unique_ids, device_info
 from .const import (
     CONF_LXC,
     CONF_NODES,
     CONF_QEMU,
+    UNDEFINED,
     ProxmoxKeyAPIParse,
     ProxmoxType,
 )
